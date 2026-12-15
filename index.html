@@ -32,6 +32,10 @@
     <span data-icon="checklist"></span>
     <span>Checklist</span>
   </button>
+  <button class="nav-item" data-tab="routine" role="tab" aria-selected="false">
+    <span data-icon="routine"></span>
+    <span>Rotina</span>
+  </button>
   <button class="nav-item" data-tab="history" role="tab" aria-selected="false">
     <span data-icon="history"></span>
     <span>Histórico</span>
@@ -49,57 +53,11 @@
     <div class="card ident">
       <label class="ident-row">
         <span class="ident-label"><span data-icon="user"></span>Nome do instrutor(a)</span>
-        <input id="inInstrutor" class="ident-control" type="text" placeholder="Ex: Prof. Murilo" autocomplete="name">
+        <input id="inInstrutor" class="ident-control" type="text" placeholder="Coloque seu nome" autocomplete="name">
       </label>
       <label class="ident-row">
         <span class="ident-label"><span data-icon="school"></span>Unidade escolar (EMEF)</span>
-<select id="inEscola" class="ident-control">>
-  <option value="">Selecione a escola</option>
-  <option>EMEF Alberto Alves Rollo</option>
-  <option>EMEF Alcino Francisco de Souza</option>
-  <option>EMEF Alexandrino da Silveira Bueno</option>
-  <option>EMEF Amador Aguiar</option>
-  <option>EMEF Armando Cavazza</option>
-  <option>EMEF Bruno Tolaini</option>
-  <option>EMEF Carlos Osmarinho de Lima</option>
-  <option>EMEF Dalva Fogaça</option>
-  <option>EMEIF Dorival Faria</option>
-  <option>EMEF Elvira Lefèvre Salles Nemer</option>
-  <option>EMEIF Enéias Raimundo da Silva</option>
-  <option>EMEF Estevan Placencio</option>
-  <option>EMEF Eufrazia da Costa</option>
-  <option>EMEF Ezio Berzaghi</option>
-  <option>EMEF Fioravante Barletta</option>
-  <option>EMEIF Francisco Zacariotto</option>
-  <option>EMEF Gilberto Florencio</option>
-  <option>EMEF Henrique Fernando Gomes</option>
-  <option>EMEF João de Almeida Lemos</option>
-  <option>EMEF Jorge Augusto de Camargo</option>
-  <option>EMEF José Domingues da Silveira</option>
-  <option>EMEF José Leandro de Barros Pimentel</option>
-  <option>EMEIF José Maria de Araujo</option>
-  <option>EMEF Júlio Gomes Camisão</option>
-  <option>EMEF Levy Gonçalves de Oliveira</option>
-  <option>EMEF Luiz de Oliveira Andrade</option>
-  <option>EMEF Margarida Maria Maciel</option>
-  <option>EMEIF Maria Augusta Sião</option>
-  <option>EMEIF Maria Cristina de Araújo</option>
-  <option>EMEF Maria Elisa Bonilha</option>
-  <option>EMEF Maria Meduneckas</option>
-  <option>EMEF Marlene Pereira Santiago</option>
-  <option>EMEF Nestor de Camargo</option>
-  <option>EMEF Nilo Andrade Amaral</option>
-  <option>EMEF Onofre da Silva</option>
-  <option>EMEF Osvaldo Batista Pereira</option>
-  <option>EMEF Padre Luiz de Oliveira</option>
-  <option>EMEF Pastor Carlos Richard Caldas</option>
-  <option>EMEF Raposo Tavares</option>
-  <option>EMEF Renato Rosa</option>
-  <option>EMEF Rita de Jesus</option>
-  <option>EMEF Sandro Luiz Braga</option>
-  <option>EMEF Sidney Santucci</option>
-  <option>EMEF Taro Mizutori</option>
-</select>
+<input id="inEscola" class="ident-control" type="text" maxlength="120" placeholder="EMEF " autocomplete="off">
       </label>
       <div class="ident-row">
         <span class="ident-label"><span data-icon="clock"></span>Turno</span>
@@ -130,6 +88,17 @@
     <!-- Lista de equipamentos -->
     <div id="items" class="items"></div>
 
+    <!-- Ações complementares (não obrigatórias) -->
+    <div class="section-title">Ações complementares <span class="opt-tag">não obrigatórias</span></div>
+    <div class="card actions-card">
+      <div class="progress-text" id="actionsProgress"></div>
+      <div id="actionsList" class="act-list"></div>
+      <form id="extraForm" class="extra-form" autocomplete="off">
+        <input id="extraName" type="text" maxlength="80" placeholder="Adicionar outra ação, se necessário…" aria-label="Nova ação complementar">
+        <button class="btn small" type="submit">Adicionar</button>
+      </form>
+    </div>
+
     <!-- Observações -->
     <div class="card">
       <label style="display:flex;flex-direction:column;gap:.4rem">
@@ -143,6 +112,24 @@
       <button id="btnFinish" class="btn primary big">Finalizar checklist e gerar laudo</button>
       <button id="btnReset" class="btn danger">Resetar contagem</button>
     </div>
+  </section>
+
+  <!-- ABA ROTINA -->
+  <section id="tab-routine" class="panel">
+    <div class="row-routine">
+      <div>
+        <div class="section-title" style="margin:0">Rotina da sala</div>
+        <div class="progress-text" id="routineProgress"></div>
+      </div>
+      <button id="btnRoutineEdit" class="btn ghost small" type="button">Editar</button>
+    </div>
+    <div id="routineList" class="routine-list"></div>
+    <form id="routineForm" class="routine-form" autocomplete="off" hidden>
+      <input id="routineNew" type="text" maxlength="100" placeholder="Título da nova rotina…" aria-label="Título da nova rotina">
+      <textarea id="routineNewDesc" rows="2" maxlength="500" placeholder="Descrição (o que fazer, passo a passo…)" aria-label="Descrição da nova rotina"></textarea>
+      <button class="btn primary small" type="submit">Adicionar rotina</button>
+    </form>
+    <p id="routineHint" class="routine-hint"></p>
   </section>
 
   <!-- ABA HISTÓRICO -->

@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Constantes ---------- */
-const KEYS = { equip: 'ced_equip', hist: 'ced_history', session: 'ced_session', prefs: 'ced_prefs', meta: 'ced_meta' };
+const KEYS = { equip: 'ced_equip', hist: 'ced_history', session: 'ced_session', prefs: 'ced_prefs', meta: 'ced_meta', routine: 'ced_routine' };
 const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 const MAX_STRING_LEN = 500;
 
@@ -13,6 +13,16 @@ const DEFAULT_EQUIP = [
   { id: 'vrbox', name: 'VR Box', expected: 10, icon: 'vr' },
   { id: 'metaverso', name: 'Óculos Metaverso', expected: 5, icon: 'glasses' }
 ];
+
+/* Ações complementares: NÃO obrigatórias (não bloqueiam a finalização do laudo) */
+const OPTIONAL_ACTIONS = [
+  { id: 'a_pcs', name: 'Checar computadores e periféricos' },
+  { id: 'a_foto', name: 'Checar estúdio de fotografia' },
+  { id: 'a_luzes', name: 'Checar luzes das mesas' },
+  { id: 'a_intelbras', name: 'Conferir caixas Intelbras', hint: 'Algumas escolas não possuem — use N/A' },
+  { id: 'a_multimetro', name: 'Conferir o multímetro' }
+];
+const ACTION_LABEL = { done: 'Realizada', na: 'Não se aplica', pending: 'Não realizada' };
 
 const _s = (p, w = 1.85) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICONS = {
@@ -32,6 +42,11 @@ const ICONS = {
   clock: _s('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
   sun: _s('<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'),
   moon: _s('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'),
+  routine: _s('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>'),
+  trash: _s('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+  up: _s('<path d="m18 15-6-6-6 6"/>', 2),
+  down: _s('<path d="m6 9 6 6 6-6"/>', 2),
+  x: _s('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 2),
   check: _s('<polyline points="20 6 9 17 4 12"/>', 2.5),
   plus: _s('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 2),
   minus: _s('<line x1="5" y1="12" x2="19" y2="12"/>', 2)
@@ -39,7 +54,7 @@ const ICONS = {
 
 /* ---------- Estado ---------- */
 const state = {
-  equip: [], counts: {}, notes: '', history: [],
+  equip: [], counts: {}, notes: '', history: [], actionStatus: {}, extras: [], routine: [], routineEdit: false,
   prefs: { instrutor: '', escola: '', turno: 'Manhã', theme: 'light', declare: true },
   currentReport: null, laudoCounter: 1,
   firebase: null, db: null, firebaseReady: false, online: navigator.onLine
@@ -101,6 +116,7 @@ async function saveToCloud(collection, docId, data) {
 }
 async function savePrefsToCloud() { await saveToCloud('prefs', 'user', state.prefs); }
 async function saveEquipToCloud() { await saveToCloud('equip', 'list', { equip: state.equip }); }
+async function saveRoutineToCloud() { await saveToCloud('routine', 'list', { routine: state.routine }); }
 async function saveReportToCloud(report) { await saveToCloud('reports', report.id, report); }
 async function saveReportToCloudRetry(report, attempts = 3) {
   for (let i = 0; i < attempts; i++) {
@@ -123,6 +139,7 @@ async function saveHistToCloud() {
 
 const savePrefsToCloudD = debounce(() => savePrefsToCloud());
 const saveEquipToCloudD = debounce(() => saveEquipToCloud());
+const saveRoutineToCloudD = debounce(() => saveRoutineToCloud().catch(() => {}));
 
 /* ---------- Persistência local ---------- */
 function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } }
@@ -130,7 +147,8 @@ function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value
 const saveEquip = () => save(KEYS.equip, state.equip);
 const saveHist = () => save(KEYS.hist, state.history);
 const savePrefs = () => save(KEYS.prefs, state.prefs);
-const saveSession = () => save(KEYS.session, { counts: state.counts, notes: state.notes });
+const saveSession = () => save(KEYS.session, { counts: state.counts, notes: state.notes, actionStatus: state.actionStatus, extras: state.extras });
+const saveRoutine = () => save(KEYS.routine, state.routine);
 const saveMeta = () => save(KEYS.meta, { laudoCounter: state.laudoCounter });
 
 /* ---------- Número do laudo ---------- */
@@ -249,8 +267,162 @@ function onItemCheck(ev) {
 }
 function resetCounts() {
   if (!confirm('Zerar a contagem de hoje? Os equipamentos cadastrados serão mantidos.')) return;
-  state.counts = {}; state.notes = ''; $('#inNotes').value = '';
-  saveSession(); renderItems(); toast('Contagem resetada');
+  state.counts = {}; state.notes = ''; state.actionStatus = {}; state.extras = []; $('#inNotes').value = '';
+  saveSession(); renderItems(); renderActions(); toast('Contagem resetada');
+}
+
+/* ---------- Ações complementares (não obrigatórias) ---------- */
+const allActions = () => OPTIONAL_ACTIONS.concat(state.extras.map(x => ({ id: x.id, name: x.name, extra: true })));
+
+function renderActions() {
+  const box = $('#actionsList'); if (!box) return;
+  const list = allActions();
+  box.innerHTML = list.map(a => {
+    const st = state.actionStatus[a.id] || '';
+    return `<div class="act-row ${esc(st)}" data-id="${esc(a.id)}">
+      <div class="act-name">${esc(a.name)}${a.hint ? `<small>${esc(a.hint)}</small>` : ''}</div>
+      <div class="act-btns">
+        <button type="button" data-set="done" aria-pressed="${st === 'done'}">Feito</button>
+        <button type="button" data-set="na" aria-pressed="${st === 'na'}">N/A</button>
+        ${a.extra ? `<button type="button" class="act-del" data-del aria-label="Remover ${esc(a.name)}">${icon('x', 15)}</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  const done = list.filter(a => state.actionStatus[a.id] === 'done').length;
+  const p = $('#actionsProgress'); if (p) p.textContent = `${done} de ${list.length} realizadas · opcionais`;
+}
+
+function onActionsClick(ev) {
+  const btn = ev.target.closest('button'); if (!btn) return;
+  const row = btn.closest('.act-row'); if (!row) return;
+  const id = row.dataset.id;
+  if (btn.hasAttribute('data-del')) {
+    state.extras = state.extras.filter(x => x.id !== id);
+    delete state.actionStatus[id];
+  } else if (btn.dataset.set) {
+    state.actionStatus[id] = state.actionStatus[id] === btn.dataset.set ? undefined : btn.dataset.set;
+    if (state.actionStatus[id] === undefined) delete state.actionStatus[id];
+  } else return;
+  saveSession(); renderActions();
+  if (navigator.vibrate) navigator.vibrate(10);
+}
+
+function onAddExtra(ev) {
+  ev.preventDefault();
+  const input = $('#extraName');
+  const name = input.value.trim().slice(0, 80);
+  if (!name) return;
+  state.extras.push({ id: uid(), name });
+  input.value = '';
+  saveSession(); renderActions(); toast('Ação adicionada');
+}
+
+function snapshotActions() {
+  return allActions().map(a => ({ name: a.name, status: state.actionStatus[a.id] || 'pending', extra: !!a.extra }));
+}
+
+/* ---------- Rotina (fixa, igual para todas as escolas, totalmente editável) ----------
+   Cada rotina tem título e descrição e só sai da lista se for removida manualmente.
+   O "feito" é guardado por DIA + ESCOLA: o que vale para uma escola vale para todas,
+   então marcar numa escola não esconde a tarefa nas outras. */
+const routineKey = () => `${nowParts().iso}|${(state.prefs.escola || '').trim().toLowerCase()}`;
+const isRoutineDone = t => !!(t.done && t.done[routineKey()]);
+
+function sanitizeRoutine(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(t => t && (typeof t.title === 'string' || typeof t.text === 'string')).slice(0, 200).map(t => {
+    const done = {};
+    if (t.done && typeof t.done === 'object' && !Array.isArray(t.done)) {
+      Object.keys(t.done).slice(0, 400).forEach(k => { if (t.done[k] === true && k.length <= 200) done[k] = true; });
+    }
+    return {
+      id: typeof t.id === 'string' && t.id.length <= MAX_STRING_LEN ? t.id : uid(),
+      title: String(typeof t.title === 'string' ? t.title : t.text).slice(0, 100),
+      desc: typeof t.desc === 'string' ? t.desc.slice(0, 500) : '',
+      done
+    };
+  });
+}
+
+function routineChanged() { saveRoutine(); saveRoutineToCloudD(); }
+
+function renderRoutine() {
+  const box = $('#routineList'); if (!box) return;
+  const edit = state.routineEdit;
+  $('#btnRoutineEdit').textContent = edit ? 'Concluir' : 'Editar';
+  $('#routineForm').hidden = !edit;
+  const prog = $('#routineProgress'), hint = $('#routineHint');
+  const escola = (state.prefs.escola || '').trim();
+
+  if (!edit) {
+    const done = state.routine.filter(isRoutineDone).length;
+    prog.textContent = state.routine.length ? `${done} de ${state.routine.length} feitas hoje${escola ? ' · ' + escola : ''}` : '';
+    box.innerHTML = state.routine.map(t => `<label class="r-item ${isRoutineDone(t) ? 'done' : ''}" data-rid="${esc(t.id)}">
+        <input type="checkbox" ${isRoutineDone(t) ? 'checked' : ''}>
+        <span class="r-text"><strong>${esc(t.title)}</strong>${t.desc ? `<small>${esc(t.desc)}</small>` : ''}</span></label>`).join('') ||
+      '<div class="empty"><h3>Sua rotina está vazia</h3><p>Toque em “Editar” para adicionar o que não pode ser esquecido nas salas.</p></div>';
+    hint.textContent = escola
+      ? 'A rotina vale para todas as escolas. O “feito” é registrado por dia e por escola.'
+      : 'Preencha a unidade escolar na aba Checklist para registrar o “feito” por escola.';
+    return;
+  }
+
+  prog.textContent = `${state.routine.length} rotina${state.routine.length === 1 ? '' : 's'} cadastrada${state.routine.length === 1 ? '' : 's'}`;
+  hint.textContent = 'As rotinas ficam fixas e só saem da lista quando você remover.';
+  box.innerHTML = state.routine.map((t, i) => `<div class="r-edit" data-rid="${esc(t.id)}">
+      <input type="text" maxlength="100" value="${esc(t.title)}" data-rf="title" placeholder="Título" aria-label="Título da rotina">
+      <textarea rows="2" maxlength="500" data-rf="desc" placeholder="Descrição" aria-label="Descrição da rotina">${esc(t.desc)}</textarea>
+      <div class="r-tools">
+        <button type="button" class="icon-tool" data-mv="-1" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>${icon('up', 15)}</button>
+        <button type="button" class="icon-tool" data-mv="1" aria-label="Descer" ${i === state.routine.length - 1 ? 'disabled' : ''}>${icon('down', 15)}</button>
+        <button type="button" class="icon-tool danger" data-rdel aria-label="Remover rotina">${icon('trash', 15)}</button>
+      </div>
+    </div>`).join('') || '<div class="empty"><p>Nenhuma rotina ainda. Adicione abaixo.</p></div>';
+}
+
+function onRoutineChange(ev) {
+  const cb = ev.target.closest('.r-item input[type="checkbox"]'); if (!cb) return;
+  const t = state.routine.find(x => x.id === cb.closest('.r-item').dataset.rid); if (!t) return;
+  const key = routineKey(), today = key.split('|')[0];
+  t.done = t.done || {};
+  Object.keys(t.done).forEach(k => { if (k.split('|')[0] < today) delete t.done[k]; });   // limpa dias antigos
+  if (cb.checked) t.done[key] = true; else delete t.done[key];
+  routineChanged(); renderRoutine();
+  if (navigator.vibrate) navigator.vibrate(10);
+}
+
+function onRoutineInput(ev) {
+  const f = ev.target.dataset && ev.target.dataset.rf; if (!f) return;
+  const t = state.routine.find(x => x.id === ev.target.closest('.r-edit').dataset.rid); if (!t) return;
+  if (f === 'title') t.title = ev.target.value.slice(0, 100);
+  if (f === 'desc') t.desc = ev.target.value.slice(0, 500);
+  routineChanged();
+}
+
+function onRoutineClick(ev) {
+  const btn = ev.target.closest('button'); if (!btn) return;
+  const row = btn.closest('.r-edit'); if (!row) return;
+  const i = state.routine.findIndex(x => x.id === row.dataset.rid); if (i < 0) return;
+  const t = state.routine[i];
+  if (btn.dataset.mv) {
+    const j = i + (+btn.dataset.mv);
+    if (j < 0 || j >= state.routine.length) return;
+    [state.routine[i], state.routine[j]] = [state.routine[j], state.routine[i]];
+  } else if (btn.hasAttribute('data-rdel')) {
+    if (!confirm(`Remover “${t.title || 'rotina sem título'}” da rotina?`)) return;
+    state.routine.splice(i, 1);
+  } else return;
+  routineChanged(); renderRoutine();
+}
+
+function onAddRoutine(ev) {
+  ev.preventDefault();
+  const input = $('#routineNew'), area = $('#routineNewDesc');
+  const title = input.value.trim().slice(0, 100);
+  if (!title) { input.focus(); return toast('Informe o título da rotina.'); }
+  state.routine.push({ id: uid(), title, desc: area.value.trim().slice(0, 500), done: {} });
+  input.value = ''; area.value = '';
+  routineChanged(); renderRoutine(); input.focus();
 }
 
 /* ---------- Bottom Sheet: Gerenciar equipamentos ---------- */
@@ -327,7 +499,7 @@ async function finishChecklist() {
   const report = {
     id: uid(), laudo: formatLaudo(laudoNum), date: t.date, time: t.time, iso: t.iso, ts: t.ts,
     instrutor, escola, turno: state.prefs.turno, declare,
-    items, notes: state.notes.trim(),
+    items, actions: snapshotActions(), notes: state.notes.trim(),
     hasDivergence: items.some(i => i.found !== i.expected)
   };
   state.history.unshift(report);
@@ -340,6 +512,12 @@ async function finishChecklist() {
     console.warn('Firestore save error:', err);
   }
   openReport(report);
+}
+
+function actionsHTML(r) {
+  if (!Array.isArray(r.actions) || !r.actions.length) return '';
+  const rows = r.actions.map(a => `<tr><td>${esc(a.name)}${a.extra ? ' <em>(extra)</em>' : ''}</td><td class="${a.status === 'done' ? 'st-ok' : ''}">${esc(ACTION_LABEL[a.status] || ACTION_LABEL.pending)}</td></tr>`).join('');
+  return `<table><thead><tr><th>Ações complementares (não obrigatórias)</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function reportHTML(r) {
@@ -363,6 +541,7 @@ function reportHTML(r) {
     <tbody>${rows}</tbody>
   </table>
   <p><strong>Resumo:</strong> ${r.items.length} itens — <span class="${r.hasDivergence ? 'st-div' : 'st-ok'}">${r.hasDivergence ? 'Com divergências' : 'Sem divergências'}</span></p>
+  ${actionsHTML(r)}
   <div class="notes">${esc(r.notes) || 'Sem observações.'}</div>
   <div class="assina">
     <div><div class="line">Instrutor(a) — Núcleo WIT</div></div>
@@ -380,7 +559,12 @@ function reportText(r) {
     const d = i.found - i.expected;
     L.push(`${i.name}: ${i.found} de ${i.expected}${d ? d < 0 ? ` (faltando ${Math.abs(d)})` : ` (excedente +${d})` : ''}`);
   });
-  L.push('', `Resumo: ${r.items.length} itens — ${r.hasDivergence ? 'Com divergências' : 'Sem divergências'}`, '', `Observações: ${r.notes || 'Sem observações.'}`);
+  L.push('', `Resumo: ${r.items.length} itens — ${r.hasDivergence ? 'Com divergências' : 'Sem divergências'}`);
+  if (Array.isArray(r.actions) && r.actions.length) {
+    L.push('', 'Ações complementares (não obrigatórias):');
+    r.actions.forEach(a => L.push(`${a.status === 'done' ? '✅' : a.status === 'na' ? '➖' : '⬜'} ${a.name}${a.extra ? ' (extra)' : ''}${a.status === 'na' ? ' — não se aplica' : ''}`));
+  }
+  L.push('', `Observações: ${r.notes || 'Sem observações.'}`);
   return L.join('\n');
 }
 
@@ -428,6 +612,18 @@ function generatePDF() {
   y += 5;
   doc.text(`Resumo: ${r.items.length} itens — ${r.hasDivergence ? 'Com divergências' : 'Sem divergências'}`, 20, y);
   y += 8;
+  if (Array.isArray(r.actions) && r.actions.length) {
+    if (y > 260) { doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold'); doc.text('Ações complementares (não obrigatórias)', 20, y); y += 6;
+    doc.setFont('helvetica', 'normal');
+    r.actions.forEach(a => {
+      if (y > 275) { doc.addPage(); y = 20; }
+      doc.text(doc.splitTextToSize(a.name + (a.extra ? ' (extra)' : ''), 120), 20, y);
+      doc.text(ACTION_LABEL[a.status] || ACTION_LABEL.pending, 150, y); y += 6;
+    });
+    y += 4;
+  }
+  if (y > 260) { doc.addPage(); y = 20; }
   doc.text(doc.splitTextToSize(`Observações: ${r.notes || 'Sem observações.'}`, 170), 20, y);
   const fileName = `laudo-${r.laudo.replace(/[^a-z0-9]/gi, '-')}.pdf`;
   doc.save(fileName);
@@ -478,7 +674,7 @@ function onHistoryClick(ev) {
 
 /* ---------- Backup / Restauração ---------- */
 function exportBackup() {
-  const data = { app: 'checklist-equipamentos', version: 2, exportedAt: new Date().toISOString(), equip: state.equip, history: state.history, prefs: state.prefs, laudoCounter: state.laudoCounter };
+  const data = { app: 'checklist-equipamentos', version: 3, exportedAt: new Date().toISOString(), equip: state.equip, history: state.history, routine: state.routine, prefs: state.prefs, laudoCounter: state.laudoCounter };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `backup-checklist-${nowParts().iso}.json`;
@@ -498,6 +694,7 @@ function validateBackup(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d) || d.app !== 'checklist-equipamentos') return 'Arquivo não é um backup deste aplicativo.';
   if (!Array.isArray(d.equip) || !Array.isArray(d.history)) return 'Estrutura do backup inválida.';
   if (d.prefs && (typeof d.prefs !== 'object' || Array.isArray(d.prefs))) return 'Preferências do backup inválidas.';
+  if (d.routine != null && (!Array.isArray(d.routine) || !d.routine.every(t => t && (typeof t.title === 'string' || typeof t.text === 'string') && String(t.title ?? t.text).length <= MAX_STRING_LEN && (t.desc == null || (typeof t.desc === 'string' && t.desc.length <= MAX_STRING_LEN))))) return 'Rotina do backup inválida.';
   const okEq = d.equip.every(e => e && typeof e.id === 'string' && e.id.length <= MAX_STRING_LEN && typeof e.name === 'string' && e.name.length <= MAX_STRING_LEN && Number.isFinite(+e.expected) && +e.expected >= 0);
   if (!okEq) return 'Lista de equipamentos corrompida.';
   const okH = d.history.every(r => r && typeof r.id === 'string' && r.id.length <= MAX_STRING_LEN && Array.isArray(r.items) && typeof r.date === 'string' && r.date.length <= MAX_STRING_LEN &&
@@ -526,15 +723,16 @@ function importBackup(file) {
       $('#inDeclarante').checked = state.prefs.declare !== false;
     }
     state.laudoCounter = data.laudoCounter || 1;
-    state.counts = {}; recalcAuto();
+    if (Array.isArray(data.routine)) { state.routine = sanitizeRoutine(data.routine); saveRoutine(); saveRoutineToCloud().catch(() => {}); renderRoutine(); }
+    state.counts = {}; state.actionStatus = {}; state.extras = []; recalcAuto();
     saveEquip(); saveEquipToCloud(); saveHist(); saveHistToCloud(); savePrefs(); savePrefsToCloud(); saveSession(); saveMeta(); saveMetaToCloud();
-    renderItems(); renderHistory(); renderStorageInfo(); toast('Backup restaurado!');
+    renderItems(); renderActions(); renderHistory(); renderStorageInfo(); toast('Backup restaurado!');
   };
   reader.readAsText(file);
 }
 
 function renderStorageInfo() {
-  $('#storageInfo').innerHTML = `<h2>Resumo</h2><p>${state.equip.length} equipamentos · ${state.history.length} laudos salvos neste navegador.</p>`;
+  $('#storageInfo').innerHTML = `<h2>Resumo</h2><p>${state.equip.length} equipamentos · ${state.routine.length} tarefas de rotina · ${state.history.length} laudos salvos neste navegador.</p>`;
 }
 
 /* ---------- Utilidades de data e carregadores ---------- */
@@ -610,6 +808,12 @@ async function init() {
   Object.assign(state.prefs, load(KEYS.prefs, {}));
   const sess = load(KEYS.session, { counts: {}, notes: '' });
   state.counts = sess.counts || {}; state.notes = sess.notes || '';
+  const known = new Set(OPTIONAL_ACTIONS.map(a => a.id));
+  state.extras = (Array.isArray(sess.extras) ? sess.extras : []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string').map(x => ({ id: x.id, name: x.name.slice(0, 80) }));
+  state.extras.forEach(x => known.add(x.id));
+  state.actionStatus = {};
+  Object.entries(sess.actionStatus && typeof sess.actionStatus === 'object' ? sess.actionStatus : {}).forEach(([k, v]) => { if (known.has(k) && (v === 'done' || v === 'na')) state.actionStatus[k] = v; });
+  state.routine = sanitizeRoutine(load(KEYS.routine, []));
   const meta = load(KEYS.meta, { laudoCounter: 1 });
   state.laudoCounter = meta.laudoCounter || 1;
 
@@ -631,13 +835,20 @@ async function init() {
   });
 
   $('#inInstrutor').addEventListener('input', e => { state.prefs.instrutor = e.target.value; savePrefs(); savePrefsToCloudD(); });
-  $('#inEscola').addEventListener('change', e => { state.prefs.escola = e.target.value; savePrefs(); savePrefsToCloud(); });
+  $('#inEscola').addEventListener('input', e => { state.prefs.escola = e.target.value; savePrefs(); savePrefsToCloudD(); renderRoutine(); });
   $('#inDeclarante').addEventListener('change', e => { state.prefs.declare = e.target.checked; savePrefs(); savePrefsToCloud(); });
   $('#inNotes').addEventListener('input', e => { state.notes = e.target.value; saveSession(); });
 
   $('#items').addEventListener('click', onItemsClick);
   $('#items').addEventListener('input', onItemsInput);
   $('#items').addEventListener('change', onItemCheck);
+  $('#actionsList').addEventListener('click', onActionsClick);
+  $('#extraForm').addEventListener('submit', onAddExtra);
+  $('#routineList').addEventListener('change', onRoutineChange);
+  $('#routineList').addEventListener('input', onRoutineInput);
+  $('#routineList').addEventListener('click', onRoutineClick);
+  $('#routineForm').addEventListener('submit', onAddRoutine);
+  $('#btnRoutineEdit').addEventListener('click', () => { state.routineEdit = !state.routineEdit; renderRoutine(); });
   $('#btnReset').addEventListener('click', resetCounts);
   $('#btnFinish').addEventListener('click', finishChecklist);
 
@@ -684,7 +895,7 @@ async function init() {
   $('#btnSyncNow').addEventListener('click', async () => {
     if (!state.firebaseReady) return toast('Firebase não configurado.');
     try {
-      await saveEquipToCloud(); await saveHistToCloud(); await savePrefsToCloud(); await saveMetaToCloud();
+      await saveEquipToCloud(); await saveHistToCloud(); await savePrefsToCloud(); await saveMetaToCloud(); await saveRoutineToCloud();
       toast('Sincronizado com a nuvem');
     } catch (err) {
       toast('Erro ao sincronizar com a nuvem.');
@@ -698,7 +909,7 @@ async function init() {
   if (!load(KEYS.prefs, {}).theme && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) state.prefs.theme = 'dark';
   applyTheme();
 
-  renderItems(); renderHistory(); renderStorageInfo();
+  renderItems(); renderActions(); renderRoutine(); renderHistory(); renderStorageInfo();
 
   if (state.firebaseReady) {
     Promise.race([loadHistoryFromCloud(), new Promise(r => setTimeout(() => r([]), 8000))]).then(cloud => {

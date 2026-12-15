@@ -1,6 +1,6 @@
 /* Service Worker — rede primeiro para os arquivos do app (sempre a versão mais nova),
    com cache como reserva offline. Não intercepta Firebase/Firestore. */
-const CACHE_VERSION = 'checklist-wit-v5';
+const CACHE_VERSION = 'checklist-wit-v7';
 const ASSETS = ['./','./index.html','./style.css','./app.js','./firebase-config.js','./manifest.json','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
 const CDN = ['www.gstatic.com', 'cdnjs.cloudflare.com'];   // só bibliotecas (scripts)
 

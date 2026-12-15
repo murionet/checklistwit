@@ -19,7 +19,9 @@ Escolas precisam conferir diariamente o parque de equipamentos pedagógicos ante
 
 - **Checklist tátil com contagem:** stepper de +/-, confirmação de quantidade prevista e marcação rápida por checkbox.
 - **Marcar todos / Limpar:** seleção em lote com confirmação visual imediata.
-- **Lista integrada das EMEFs de Barueri:** dropdown com as unidades da rede municipal.
+- **Unidade escolar:** campo de texto livre, preenchido a cada uso (e lembrado entre sessões).
+- **Ações complementares (não obrigatórias):** computadores e periféricos, estúdio de fotografia, luzes das mesas, caixas Intelbras e multímetro, cada uma com *Feito* ou *N/A*, mais um campo para adicionar ações extras no dia. Não bloqueiam a finalização e entram no laudo.
+- **Aba Rotina:** rotinas fixas com título e descrição, iguais para todas as escolas, editáveis (adicionar, editar, reordenar, remover). Só saem da lista quando removidas manualmente. O "feito" é registrado por dia e por escola.
 - **Cálculo automático de carregadores:** esperado de carregadores = Tablets + Celulares, atualizado em tempo real, com opção de ajuste manual.
 - **Divergência visual:** cartões vermelhos (faltando) e âmbar (excedente), com selo de status atualizado em tempo real.
 - **Histórico com filtros:** por data e por status (com/sem divergência).
@@ -111,7 +113,7 @@ Escolas precisam conferir diariamente o parque de equipamentos pedagógicos ante
 
 ## Atualizando o App
 
-Ao alterar qualquer arquivo, incremente `CACHE_VERSION` em `sw.js` para que os aparelhos recebam a nova versão. A versão atual é `checklist-wit-v5`.
+Ao alterar qualquer arquivo, incremente `CACHE_VERSION` em `sw.js` para que os aparelhos recebam a nova versão. A versão atual é `checklist-wit-v7`.
 
 ---
 

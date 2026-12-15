@@ -851,3 +851,104 @@ textarea.ident-control, .filters .ident-control { border: 1px solid var(--separa
   .bottom-sheet { left: 50%; top: 50%; bottom: auto; right: auto; width: 500px; max-height: 80vh; border-radius: var(--radius-card); transform: translate(-50%, -46%); opacity: 0; transition: transform 0.25s var(--ease-apple), opacity 0.2s, visibility 0s 0.25s }
   .bottom-sheet.open { transform: translate(-50%, -50%); opacity: 1; transition: transform 0.25s var(--ease-apple), opacity 0.2s, visibility 0s }
 }
+
+/* =========================================================
+   v6 — Ações complementares e Rotina
+   ========================================================= */
+[hidden] { display: none !important }
+
+.opt-tag {
+  display: inline-block; margin-left: 0.4rem; padding: 2px 8px;
+  border-radius: var(--radius-pill); background: var(--bg-surface-secondary);
+  border: 1px solid var(--separator); color: var(--ink-secondary);
+  font-size: 10.5px; letter-spacing: 0.03em; vertical-align: middle;
+}
+
+/* Ações complementares */
+.actions-card { display: flex; flex-direction: column; gap: 0.6rem }
+.act-list { display: grid; gap: 0.5rem }
+.act-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: center;
+  padding: 0.6rem 0.7rem; border: 1px solid var(--separator);
+  border-radius: var(--radius-control); background: var(--bg-surface); min-width: 0;
+}
+.act-row.done { border-color: rgba(13, 148, 88, 0.40); background: var(--status-ok-bg) }
+.act-row.na { background: var(--bg-surface-secondary); opacity: 0.8 }
+.act-row.na .act-name { text-decoration: line-through; color: var(--ink-tertiary) }
+.act-name { font-size: 0.93rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere }
+.act-name small { display: block; font-weight: 500; font-size: 0.75rem; color: var(--ink-tertiary); margin-top: 2px }
+.act-btns { display: flex; gap: 0.35rem }
+.act-btns button {
+  min-width: 52px; min-height: 40px; padding: 0 0.7rem; border-radius: 9px;
+  border: 1px solid var(--separator-strong); background: var(--bg-surface);
+  color: var(--ink-secondary); font: 600 0.85rem var(--font); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.act-btns button[data-set="done"][aria-pressed="true"] { background: var(--wit-primary); border-color: var(--wit-primary); color: #fff }
+.act-btns button[data-set="na"][aria-pressed="true"] { background: var(--ink-tertiary); border-color: var(--ink-tertiary); color: #fff }
+.act-btns .act-del { min-width: 40px; padding: 0; color: var(--status-bad); border-color: var(--status-bad) }
+.act-btns svg { width: 16px; height: 16px }
+
+.extra-form, .routine-form { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin-top: 0.2rem }
+.extra-form input, .routine-form input, .r-edit input[type="text"] {
+  font: 15px var(--font); color: var(--ink-primary); background: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-strong); border-radius: var(--radius-control);
+  padding: 0.55rem 0.7rem; min-width: 0; width: 100%;
+}
+.extra-form .btn, .routine-form .btn { width: auto }
+
+/* Rotina */
+.row-routine { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem }
+.row-routine .btn { width: auto }
+.routine-list { display: grid; gap: 0.5rem; margin-bottom: 0.8rem }
+.routine-hint { font-size: 0.8rem; color: var(--ink-tertiary); margin: 0.6rem 0 1.5rem }
+
+.r-item {
+  display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 0.9rem;
+  background: var(--bg-surface); border: 1px solid var(--separator);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  cursor: pointer; font-weight: 600; font-size: 0.95rem; min-width: 0;
+}
+.r-item input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--wit-primary) }
+.r-item span { min-width: 0; overflow-wrap: anywhere }
+.r-item.done { border-color: rgba(13, 148, 88, 0.40); background: var(--status-ok-bg) }
+.r-item.done span { color: var(--ink-tertiary); text-decoration: line-through }
+
+.r-edit {
+  display: grid; gap: 0.5rem; padding: 0.7rem; background: var(--bg-surface);
+  border: 1px solid var(--separator); border-radius: var(--radius-card); box-shadow: var(--shadow-card); min-width: 0;
+}
+.r-days { display: flex; flex-wrap: wrap; gap: 0.3rem }
+.day-chip {
+  min-height: 34px; padding: 0 0.65rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--separator-strong); background: var(--bg-surface);
+  color: var(--ink-secondary); font: 600 0.8rem var(--font); cursor: pointer;
+}
+.day-chip[aria-pressed="true"] { background: var(--wit-primary); border-color: var(--wit-primary); color: #fff }
+.r-tools { display: flex; gap: 0.4rem; justify-content: flex-end }
+.icon-tool {
+  width: 40px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--separator-strong); border-radius: 9px; background: var(--bg-surface);
+  color: var(--ink-secondary); cursor: pointer;
+}
+.icon-tool:disabled { opacity: 0.35; cursor: default }
+.icon-tool.danger { color: var(--status-bad); border-color: var(--status-bad) }
+.icon-tool svg { width: 16px; height: 16px }
+
+.bottom-nav .nav-item { min-width: 0 }
+
+/* v6.1 — Rotina com título e descrição */
+.r-item { align-items: flex-start }
+.r-item input { margin-top: 2px }
+.r-text { display: grid; gap: 0.2rem }
+.r-text small { font-weight: 500; font-size: 0.82rem; color: var(--ink-secondary); white-space: pre-wrap }
+.r-item.done .r-text small { color: var(--ink-tertiary) }
+.r-item.done .r-text strong { color: var(--ink-tertiary); text-decoration: line-through }
+.r-item.done span { text-decoration: none }
+.r-edit textarea, .routine-form textarea {
+  font: 14px var(--font); color: var(--ink-primary); background: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-strong); border-radius: var(--radius-control);
+  padding: 0.55rem 0.7rem; min-width: 0; width: 100%; resize: vertical;
+}
+.routine-form { grid-template-columns: 1fr }
+.routine-form .btn { width: 100% }
